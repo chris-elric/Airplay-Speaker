@@ -2521,6 +2521,7 @@ private fun DisplaySyncedLyricsStage(
         playing = playing,
         browseSignal = browseSignal,
         browseDirection = browseDirection,
+        anchorFraction = anchorFraction,
         modifier = modifier,
     )
 }
@@ -2538,6 +2539,7 @@ private fun AppleStyleLyricsStage(
     playing: Boolean,
     browseSignal: Int,
     browseDirection: Int,
+    anchorFraction: Float = 0.5f,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.CenterStart) {
@@ -2562,6 +2564,7 @@ private fun AppleStyleLyricsStage(
                     playing = playing,
                     browseSignal = browseSignal,
                     browseDirection = browseDirection,
+                    anchorFraction = anchorFraction,
                 )
             }
 
@@ -2643,6 +2646,7 @@ private fun ScrollableSyncedLyrics(
     playing: Boolean,
     browseSignal: Int,
     browseDirection: Int,
+    anchorFraction: Float = 0.5f,
 ) {
     val listState = rememberLazyListState()
     val density = LocalDensity.current
@@ -3886,8 +3890,9 @@ private fun ProgressiveWordLine(
         activeAuraStrength * (0.34f + activeSustainedAura * 0.32f)
         ).coerceIn(0f, 0.66f)
 
-    val layerTextStyle = TextStyle(fontFamily = SfProDisplay,
+    val layerTextStyle = TextStyle(
         paper,
+        fontFamily = SfProDisplay,
         fontSize = (fontSize * scale).sp,
         lineHeight = (lineHeight * scale).sp,
         fontWeight = fontWeight,
