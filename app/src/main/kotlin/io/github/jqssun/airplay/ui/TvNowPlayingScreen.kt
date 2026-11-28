@@ -140,6 +140,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import io.github.jqssun.airplay.R
+import io.github.jqssun.airplay.ui.theme.SfProDisplay
 import io.github.jqssun.airplay.audio.TrackInfo
 import io.github.jqssun.airplay.lyrics.LyricAlignment
 import io.github.jqssun.airplay.lyrics.LyricHighlightGraphemeRange
@@ -556,9 +557,9 @@ internal fun TvNowPlayingScreen(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(
-                    start = maxWidth * 0.55f,
+                    start = maxWidth * 0.586f,
                     end = (40f * scale).dp,
-                    top = (30f * scale).dp,
+                    top = maxHeight * 0.108f,
                 ),
             enter = fadeIn(tween(540, delayMillis = 180)),
             exit = fadeOut(tween(220)),
@@ -582,7 +583,7 @@ internal fun TvNowPlayingScreen(
                     start = animateDpAsState(
                         targetValue = (
                             if (useFullScreenMotionArtwork) {
-                                maxWidth * 0.55f
+                                maxWidth * 0.586f
                             } else {
                                 (430f * scale).dp
                             }
@@ -591,8 +592,8 @@ internal fun TvNowPlayingScreen(
                         label = "lyricsMotionArtworkBoundary",
                     ).value,
                     end = ((if (useFullScreenMotionArtwork) 28f else 54f) * scale).dp,
-                    top = ((if (useFullScreenMotionArtwork) 92f else 30f) * scale).dp,
-                    bottom = ((if (useFullScreenMotionArtwork) 28f else 30f) * scale).dp,
+                    top = if (useFullScreenMotionArtwork) maxHeight * 0.215f else (30f * scale).dp,
+                    bottom = if (useFullScreenMotionArtwork) 0.dp else (30f * scale).dp,
                 ),
             enter = fadeIn(tween(420)) + slideInHorizontally(tween(520)) { it / 12 },
             exit = fadeOut(tween(280)) + slideOutHorizontally(tween(380)) { it / 14 },
@@ -610,6 +611,7 @@ internal fun TvNowPlayingScreen(
                     playing = playing,
                     browseSignal = lyricBrowseSignal,
                     browseDirection = lyricBrowseDirection,
+                    anchorFraction = if (useFullScreenMotionArtwork) 0.32f else 0.5f,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -763,7 +765,7 @@ private fun NoLyricsCollectionHeading(
         BouncingFadingText(
             text = name,
             color = paper.copy(alpha = 0.94f),
-            style = TextStyle(
+            style = TextStyle(fontFamily = SfProDisplay,
                 fontSize = (15f * scale).sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
@@ -968,7 +970,7 @@ private fun EqualQueueTrackCard(
                     BouncingFadingText(
                         text = track.title,
                         color = paper.copy(alpha = 0.92f),
-                        style = TextStyle(
+                        style = TextStyle(fontFamily = SfProDisplay,
                             fontSize = (18f * scale).sp,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
@@ -981,7 +983,7 @@ private fun EqualQueueTrackCard(
             BouncingFadingText(
                 text = track?.artist?.takeIf { it.isNotBlank() } ?: "",
                 color = muted.copy(alpha = 0.82f),
-                style = TextStyle(
+                style = TextStyle(fontFamily = SfProDisplay,
                     fontSize = (12f * scale).sp,
                     textAlign = TextAlign.Center,
                 ),
@@ -992,7 +994,7 @@ private fun EqualQueueTrackCard(
                 BouncingFadingText(
                     text = track?.album.orEmpty(),
                     color = muted.copy(alpha = 0.62f),
-                    style = TextStyle(
+                    style = TextStyle(fontFamily = SfProDisplay,
                         fontSize = (9f * scale).sp,
                         textAlign = TextAlign.Center,
                     ),
@@ -1338,89 +1340,82 @@ private fun FullScreenMotionArtworkBackdrop(
     secondary: Color,
     modifier: Modifier = Modifier,
 ) {
-    // Blurred once on a tiny bitmap (no per-frame RenderEffect), then simply
-    // stretched: the colour field is cheap to draw even on weak TV GPUs.
+    // Blurred once on a small bitmap (no per-frame RenderEffect). The same
+    // image is used for the whole colour field AND for the dissolve over the
+    // sharp cover, so there is no seam between them.
     val soft = remember(artwork) { artwork?.let { createSoftBlurBitmap(it) } }
     Box(modifier = modifier) {
-        // One continuous blurred colour field under cover AND lyrics.
         if (soft != null) {
             Image(
                 bitmap = soft.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = 0.96f },
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.fillMaxSize(),
             )
         }
-        // Palette tint keeps the lyric side coloured like the cover.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to Color.Transparent,
-                        0.5f to primary.copy(alpha = 0.16f),
-                        1f to secondary.copy(alpha = 0.22f),
-                    )
-                )
-        )
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .fillMaxWidth(0.66f)
+                .fillMaxWidth(0.62f)
                 .fillMaxHeight()
                 .clipToBounds(),
         ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxWidth(0.76f)
-                    .fillMaxHeight(),
-            ) {
-                // Still first: the video never reveals an empty pane.
-                artwork?.let {
-                    Image(
-                        bitmap = it.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                if (motionUrl.isNotBlank()) {
-                    LoopingMotionArtwork(
-                        url = motionUrl,
-                        playing = playing,
-                        fullScreen = true,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-            // Static pre-blurred cover dissolving over the sharp cover's edge
-            // (a cached layer: it never changes while the video plays).
-            if (soft != null) {
+            // Still first: the video never reveals an empty pane.
+            artwork?.let {
                 Image(
-                    bitmap = soft.asImageBitmap(),
+                    bitmap = it.asImageBitmap(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    filterQuality = FilterQuality.Medium,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .motionArtworkBlendBand(),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (motionUrl.isNotBlank()) {
+                LoopingMotionArtwork(
+                    url = motionUrl,
+                    playing = playing,
+                    fullScreen = true,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
-        // Light scrim only on the lyric side so text stays clear (no box).
+        // The blurred field, drawn again over the cover with an eased alpha
+        // ramp (static layer, never re-rendered while the video plays).
+        if (soft != null) {
+            Image(
+                bitmap = soft.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .motionArtworkBlendBand(),
+            )
+        }
+        // Palette tint for the lyric side.
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
-                        0f to Color.Transparent,
-                        0.5f to Color.Transparent,
-                        0.62f to Color.Black.copy(alpha = 0.22f),
-                        1f to Color.Black.copy(alpha = 0.34f),
+                        0.40f to Color.Transparent,
+                        1f to secondary.copy(alpha = 0.16f),
+                    )
+                )
+        )
+        // Eased legibility scrim (no hard edge, so light covers show no stripe).
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0.44f to Color.Black.copy(alpha = 0f),
+                        0.50f to Color.Black.copy(alpha = 0.012f),
+                        0.56f to Color.Black.copy(alpha = 0.05f),
+                        0.64f to Color.Black.copy(alpha = 0.12f),
+                        0.74f to Color.Black.copy(alpha = 0.19f),
+                        0.88f to Color.Black.copy(alpha = 0.24f),
+                        1f to Color.Black.copy(alpha = 0.26f),
                     )
                 )
         )
@@ -1434,27 +1429,46 @@ private fun createSoftBlurBitmap(source: Bitmap): Bitmap {
     } else {
         source
     }
-    val w = 48
-    val h = (safe.height * w / safe.width.coerceAtLeast(1)).coerceIn(8, 96)
+    // Large radius on a mid-size bitmap: smooth gradients with no pixel
+    // diamonds or colour streaks when stretched over the screen.
+    val w = 192
+    val h = (safe.height * w / safe.width.coerceAtLeast(1)).coerceIn(48, 384)
     val small = Bitmap.createScaledBitmap(safe, w, h, true)
-    val px = IntArray(w * h)
-    small.getPixels(px, 0, w, 0, 0, w, h)
-    var src = px
-    var dst = IntArray(w * h)
-    repeat(3) {
-        for (y in 0 until h) for (x in 0 until w) {
-            var a = 0; var r = 0; var g = 0; var b = 0; var n = 0
-            for (dy in -2..2) for (dx in -2..2) {
-                val xx = (x + dx).coerceIn(0, w - 1)
-                val yy = (y + dy).coerceIn(0, h - 1)
-                val c = src[yy * w + xx]
-                a += c ushr 24; r += (c shr 16) and 255
-                g += (c shr 8) and 255; b += c and 255; n++
+    val n = w * h
+    var src = IntArray(n)
+    small.getPixels(src, 0, w, 0, 0, w, h)
+    var dst = IntArray(n)
+    val radius = 14
+
+    // Separable running-sum box blur; four passes approximate a Gaussian.
+    fun pass(horizontal: Boolean) {
+        val lines = if (horizontal) h else w
+        val length = if (horizontal) w else h
+        for (line in 0 until lines) {
+            var a = 0; var r = 0; var g = 0; var b = 0
+            fun px(i: Int): Int {
+                val c = i.coerceIn(0, length - 1)
+                return if (horizontal) src[line * w + c] else src[c * w + line]
             }
-            dst[y * w + x] = ((a / n) shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
+            for (i in -radius..radius) {
+                val c = px(i)
+                a += c ushr 24; r += (c shr 16) and 255; g += (c shr 8) and 255; b += c and 255
+            }
+            val count = radius * 2 + 1
+            for (i in 0 until length) {
+                val o = ((a / count) shl 24) or ((r / count) shl 16) or ((g / count) shl 8) or (b / count)
+                if (horizontal) dst[line * w + i] = o else dst[i * w + line] = o
+                val add = px(i + radius + 1)
+                val sub = px(i - radius)
+                a += (add ushr 24) - (sub ushr 24)
+                r += ((add shr 16) and 255) - ((sub shr 16) and 255)
+                g += ((add shr 8) and 255) - ((sub shr 8) and 255)
+                b += (add and 255) - (sub and 255)
+            }
         }
         val t = src; src = dst; dst = t
     }
+    repeat(2) { pass(true); pass(false) }
     val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     out.setPixels(src, 0, w, 0, 0, w, h)
     return out
@@ -1470,14 +1484,19 @@ private fun Modifier.motionArtworkBlendBand(): Modifier =
         compositingStrategy = CompositingStrategy.Offscreen
     }.drawWithContent {
         drawContent()
+        // Smoothstep-eased ramp: no visible start line, even on white covers.
         drawRect(
             brush = Brush.horizontalGradient(
-                0f to Color.Transparent,
-                0.48f to Color.Transparent,
-                0.64f to Color.White.copy(alpha = 0.5f),
-                0.80f to Color.White,
-                0.90f to Color.White,
-                1f to Color.Transparent,
+                0.28f to Color.Transparent,
+                0.32f to Color.White.copy(alpha = 0.02f),
+                0.36f to Color.White.copy(alpha = 0.09f),
+                0.40f to Color.White.copy(alpha = 0.22f),
+                0.44f to Color.White.copy(alpha = 0.42f),
+                0.48f to Color.White.copy(alpha = 0.66f),
+                0.52f to Color.White.copy(alpha = 0.86f),
+                0.56f to Color.White.copy(alpha = 0.97f),
+                0.60f to Color.White,
+                1f to Color.White,
             ),
             blendMode = BlendMode.DstIn,
         )
@@ -1558,7 +1577,7 @@ private fun FullScreenTrackHeader(
         BouncingFadingText(
             text = track.title,
             color = paper,
-            style = TextStyle(
+            style = TextStyle(fontFamily = SfProDisplay,
                 fontSize = (22f * scale).sp,
                 lineHeight = (27f * scale).sp,
                 fontWeight = FontWeight.Bold,
@@ -1573,7 +1592,7 @@ private fun FullScreenTrackHeader(
                 BouncingFadingText(
                     text = track.artist,
                     color = paper.copy(alpha = 0.78f),
-                    style = TextStyle(
+                    style = TextStyle(fontFamily = SfProDisplay,
                         fontSize = (15f * scale).sp,
                         fontWeight = FontWeight.Medium,
                     ),
@@ -1679,6 +1698,7 @@ private fun AnimatedAmbientTextureLayers(
             bitmap = base,
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
+            filterQuality = FilterQuality.High,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -1695,6 +1715,7 @@ private fun AnimatedAmbientTextureLayers(
             bitmap = bloom,
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
+            filterQuality = FilterQuality.High,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -1736,7 +1757,7 @@ private fun createAmbientBackdropTextures(
     palette: ArtworkPalette,
     reducedDetail: Boolean,
 ): AmbientBackdropTextures {
-    val width = if (reducedDetail) 448 else 576
+    val width = if (reducedDetail) 640 else 1024
     val height = width * 9 / 16
     return AmbientBackdropTextures(
         base = createAmbientBackdropTexture(
@@ -1966,7 +1987,7 @@ private fun MinimalArtworkColumn(
             BouncingFadingText(
                 text = artist,
                 color = paper.copy(alpha = 0.76f),
-                style = TextStyle(
+                style = TextStyle(fontFamily = SfProDisplay,
                     fontSize = (14f * scale).sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
@@ -1978,7 +1999,7 @@ private fun MinimalArtworkColumn(
                 BouncingFadingText(
                     text = album,
                     color = muted.copy(alpha = 0.76f),
-                    style = TextStyle(
+                    style = TextStyle(fontFamily = SfProDisplay,
                         fontSize = (11f * scale).sp,
                         textAlign = TextAlign.Center,
                     ),
@@ -2002,7 +2023,7 @@ private fun TitleWithEqualizer(
     titleFontWeight: FontWeight = FontWeight.Bold,
     modifier: Modifier = Modifier,
 ) {
-    val titleStyle = TextStyle(
+    val titleStyle = TextStyle(fontFamily = SfProDisplay,
         fontSize = (titleFontSize * scale).sp,
         lineHeight = (titleLineHeight * scale).sp,
         fontWeight = titleFontWeight,
@@ -2474,6 +2495,7 @@ private fun DisplaySyncedLyricsStage(
     playing: Boolean,
     browseSignal: Int,
     browseDirection: Int,
+    anchorFraction: Float = 0.5f,
     modifier: Modifier = Modifier,
 ) {
     // Keep the display-rate clock inside the lyric subtree. Reading it from
@@ -2650,7 +2672,7 @@ private fun ScrollableSyncedLyrics(
             // Wait for LazyColumn to receive the complete timeline before
             // positioning at the live row; Up can then reveal past lyrics.
             withFrameNanos { }
-            listState.animateLineToCenter(activeTimelineIndex.coerceAtLeast(0))
+            listState.animateLineToCenter(activeTimelineIndex.coerceAtLeast(0), anchorFraction)
         }
         listState.animateScrollBy(
             value = with(density) { (browseDirection * 124f * scale).dp.toPx() },
@@ -2664,7 +2686,7 @@ private fun ScrollableSyncedLyrics(
     }
     LaunchedEffect(activeTimelineIndex, browsing, visibleTimeline, playing) {
         if (playing && !browsing && activeIndex >= 0) {
-            listState.animateLineToCenter(activeIndex)
+            listState.animateLineToCenter(activeIndex, anchorFraction)
         }
     }
 
@@ -2674,7 +2696,7 @@ private fun ScrollableSyncedLyrics(
             .fillMaxSize()
             .clipToBounds(),
         contentPadding = PaddingValues(
-            top = (250f * scale).dp,
+            top = (250f * scale * (anchorFraction / 0.5f)).dp,
             bottom = (154f * scale).dp,
         ),
         verticalArrangement = Arrangement.spacedBy((19f * scale).dp),
@@ -3179,7 +3201,7 @@ private fun ScrollableLyricLine(
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = textAlign,
-                        style = TextStyle(textDirection = TextDirection.Content),
+                        style = TextStyle(fontFamily = SfProDisplay,textDirection = TextDirection.Content),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -3198,7 +3220,7 @@ private fun ScrollableLyricLine(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = textAlign,
-                    style = TextStyle(textDirection = TextDirection.Content),
+                    style = TextStyle(fontFamily = SfProDisplay,textDirection = TextDirection.Content),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -3269,7 +3291,7 @@ private fun ParentheticalLyric(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = textAlign,
-            style = TextStyle(textDirection = TextDirection.Content),
+            style = TextStyle(fontFamily = SfProDisplay,textDirection = TextDirection.Content),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -3636,7 +3658,7 @@ private fun PlainLyrics(
                     fontSize = (35f * LyricTextScale * scale).sp,
                     lineHeight = (45f * LyricTextScale * scale).sp,
                     fontWeight = FontWeight.SemiBold,
-                    style = TextStyle(textDirection = TextDirection.Content),
+                    style = TextStyle(fontFamily = SfProDisplay,textDirection = TextDirection.Content),
                 )
             }
         }
@@ -3654,7 +3676,7 @@ private fun PlainLyrics(
     }
 }
 
-private suspend fun LazyListState.animateLineToCenter(index: Int) {
+private suspend fun LazyListState.animateLineToCenter(index: Int, anchorFraction: Float = 0.5f) {
     // Adjacent lyric rows are already visible. Aligning them to the top first
     // caused two consecutive animations and made the rail appear late.
     if (layoutInfo.visibleItemsInfo.none { it.index == index }) {
@@ -3662,7 +3684,8 @@ private suspend fun LazyListState.animateLineToCenter(index: Int) {
         withFrameNanos { }
     }
     val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-    val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+    val viewportCenter = layoutInfo.viewportStartOffset +
+        ((layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset) * anchorFraction).toInt()
     val itemCenter = item.offset + (item.size / 2)
     val delta = itemCenter - viewportCenter
     if (abs(delta) > 2) {
@@ -3863,7 +3886,7 @@ private fun ProgressiveWordLine(
         activeAuraStrength * (0.34f + activeSustainedAura * 0.32f)
         ).coerceIn(0f, 0.66f)
 
-    val layerTextStyle = TextStyle(
+    val layerTextStyle = TextStyle(fontFamily = SfProDisplay,
         paper,
         fontSize = (fontSize * scale).sp,
         lineHeight = (lineHeight * scale).sp,
