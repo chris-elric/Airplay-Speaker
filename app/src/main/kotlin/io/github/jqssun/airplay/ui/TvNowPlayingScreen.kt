@@ -99,6 +99,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1531,17 +1533,14 @@ private fun Modifier.motionArtworkEdgeFeather(softLayer: Boolean): Modifier =
         )
     }
 
-/** Plain text pill; Dolby's trademarked logo artwork is deliberately not bundled. */
+/** The owner-supplied Dolby Atmos wordmark, tinted to match the artist text. */
 @Composable
-private fun AtmosBadge(paper: Color, scale: Float) {
-    Text(
-        text = stringResource(R.string.badge_dolby_atmos),
-        color = paper.copy(alpha = 0.9f),
-        style = TextStyle(fontSize = (10.5f * scale).sp, fontWeight = FontWeight.Bold),
-        maxLines = 1,
-        modifier = Modifier
-            .border(1.dp, paper.copy(alpha = 0.55f), RoundedCornerShape(50))
-            .padding(horizontal = (8f * scale).dp, vertical = (2f * scale).dp),
+private fun AtmosBadge(color: Color, scale: Float) {
+    Image(
+        painter = painterResource(R.drawable.ic_dolby_atmos),
+        contentDescription = stringResource(R.string.badge_dolby_atmos),
+        colorFilter = ColorFilter.tint(color),
+        modifier = Modifier.height((15f * scale).dp),
     )
 }
 
@@ -1582,7 +1581,7 @@ private fun FullScreenTrackHeader(
                 )
                 if (dolbyAtmos) {
                     Spacer(Modifier.width((10f * scale).dp))
-                    AtmosBadge(paper = paper, scale = scale)
+                    AtmosBadge(color = paper.copy(alpha = 0.78f), scale = scale)
                 }
             }
         }
