@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Dolby Atmos wordmark supplied by the app owner; tinted at runtime. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="250dp"
+    android:width="265dp"
     android:height="36dp"
-    android:viewportWidth="250"
+    android:viewportWidth="265"
     android:viewportHeight="36">
     <group android:scaleX="1.42381" android:scaleY="1.42381">
         <path android:fillColor="#FFFFFFFF" android:pathData="m 118.1755,1.7341228 4.75125,11.5243862 h -9.58892 z m -5.43459,13.0036232 h 10.78477 l 2.27513,5.4366 h 1.79277 l -8.5639,-20.14657196 h -1.62193 L 108.671,20.174346 h 1.79277 z"/>

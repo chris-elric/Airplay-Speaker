@@ -591,7 +591,7 @@ internal fun TvNowPlayingScreen(
                         label = "lyricsMotionArtworkBoundary",
                     ).value,
                     end = ((if (useFullScreenMotionArtwork) 28f else 54f) * scale).dp,
-                    top = ((if (useFullScreenMotionArtwork) 118f else 30f) * scale).dp,
+                    top = ((if (useFullScreenMotionArtwork) 92f else 30f) * scale).dp,
                     bottom = ((if (useFullScreenMotionArtwork) 28f else 30f) * scale).dp,
                 ),
             enter = fadeIn(tween(420)) + slideInHorizontally(tween(520)) { it / 12 },
@@ -1369,14 +1369,14 @@ private fun FullScreenMotionArtworkBackdrop(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .fillMaxWidth(0.62f)
+                .fillMaxWidth(0.66f)
                 .fillMaxHeight()
                 .clipToBounds(),
         ) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .fillMaxWidth(0.9f)
+                    .fillMaxWidth(0.76f)
                     .fillMaxHeight(),
             ) {
                 // Still first: the video never reveals an empty pane.
@@ -1473,10 +1473,10 @@ private fun Modifier.motionArtworkBlendBand(): Modifier =
         drawRect(
             brush = Brush.horizontalGradient(
                 0f to Color.Transparent,
-                0.70f to Color.Transparent,
-                0.80f to Color.White.copy(alpha = 0.55f),
-                0.88f to Color.White,
-                0.91f to Color.White,
+                0.48f to Color.Transparent,
+                0.64f to Color.White.copy(alpha = 0.5f),
+                0.80f to Color.White,
+                0.90f to Color.White,
                 1f to Color.Transparent,
             ),
             blendMode = BlendMode.DstIn,
@@ -1555,16 +1555,16 @@ private fun FullScreenTrackHeader(
     audioMeterLevelProvider: () -> AudioMeterLevels,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        TitleWithEqualizer(
-            title = track.title,
+        BouncingFadingText(
+            text = track.title,
             color = paper,
-            equalizerColor = mix(primary, Color.White, 0.62f),
-            scale = scale,
-            playing = playing,
-            audioMeterLevelProvider = audioMeterLevelProvider,
-            titleFontSize = 22f,
-            titleLineHeight = 27f,
-            titleFontWeight = FontWeight.Bold,
+            style = TextStyle(
+                fontSize = (22f * scale).sp,
+                lineHeight = (27f * scale).sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Start,
+            ),
+            startAligned = true,
             modifier = Modifier.fillMaxWidth(),
         )
         if (track.artist.isNotBlank()) {
@@ -1577,6 +1577,7 @@ private fun FullScreenTrackHeader(
                         fontSize = (15f * scale).sp,
                         fontWeight = FontWeight.Medium,
                     ),
+                    startAligned = true,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (dolbyAtmos) {
@@ -2070,6 +2071,7 @@ private fun BouncingFadingText(
     color: Color,
     style: TextStyle,
     modifier: Modifier = Modifier,
+    startAligned: Boolean = false,
 ) {
     var containerWidthPx by remember(text) { mutableIntStateOf(0) }
     var contentWidthPx by remember(text) { mutableIntStateOf(0) }
@@ -2130,7 +2132,7 @@ private fun BouncingFadingText(
                     )
                 }
             },
-        contentAlignment = if (overflowPx > 1) Alignment.CenterStart else Alignment.Center,
+        contentAlignment = if (overflowPx > 1 || startAligned) Alignment.CenterStart else Alignment.Center,
     ) {
         val textModifier = Modifier
             .wrapContentWidth(unbounded = true)
