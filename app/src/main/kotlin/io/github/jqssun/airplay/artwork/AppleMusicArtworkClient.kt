@@ -35,36 +35,78 @@ class AppleMusicArtworkClient {
     suspend fun findStaticArtwork(request: AnimatedArtworkRequest): String? =
         withContext(Dispatchers.IO) {
             runCatching {
-                findCollection(request)?.artworkUrl?.let(::highResolutionArtworkUrl)
+                findCollections(request).firstOrNull()?.artworkUrl?.let(::highResolutionArtworkUrl)
             }.getOrNull()
         }
 
     suspend fun findSquareMotionArtwork(request: AnimatedArtworkRequest): AnimatedArtworkResult? =
         withContext(Dispatchers.IO) {
             runCatching {
-                val collection = findCollection(request) ?: return@withContext null
-                val albumPage = requestText("$APPLE_MUSIC_ALBUM_URL/${collection.id}")
-                    ?: return@withContext null
-                val motion = parseMotionArtwork(albumPage) ?: return@withContext null
-                AnimatedArtworkResult(
-                    motionUrl = motion.squareUrl ?: motion.fullScreenUrl,
-                    fullScreenMotionUrl = motion.fullScreenUrl,
-                    staticArtworkUrl = highResolutionArtworkUrl(collection.artworkUrl),
-                    motionPreviewUrl = motion.previewFrameUrl,
-                )
+                // Clean and explicit editions are separate albums and often only
+                // one of them carries the motion video, so try each in turn.
+                for (collection in findCollections(request).take(MAX_ALBUM_PAGES)) {
+                    val albumPage = requestText("$APPLE_MUSIC_ALBUM_URL/${collection.id}") ?: continue
+                    val motion = parseMotionArtwork(albumPage) ?: continue
+                    return@withContext AnimatedArtworkResult(
+                        motionUrl = motion.squareUrl ?: motion.fullScreenUrl,
+                        fullScreenMotionUrl = motion.fullScreenUrl,
+                        staticArtworkUrl = highResolutionArtworkUrl(collection.artworkUrl),
+                        motionPreviewUrl = motion.previewFrameUrl,
+                    )
+                }
+                null
             }.getOrNull()
         }
 
     private data class CollectionMatch(
         val id: Long,
         val artworkUrl: String,
+        val score: Int = 0,
     )
 
-    private fun findCollection(request: AnimatedArtworkRequest): CollectionMatch? {
+    /** Albums that might hold the cover, best first; explicit editions rank above clean ones. */
+    private fun findCollections(request: AnimatedArtworkRequest): List<CollectionMatch> {
+        val songs = findCollection(request, allMatches = true)
+        val albums = findAlbumCollections(request)
+        return (songs + albums)
+            .groupBy { it.id }
+            .map { (_, group) -> group.maxByOrNull { it.score }!! }
+            .sortedByDescending { it.score }
+    }
+
+    private fun findAlbumCollections(request: AnimatedArtworkRequest): List<CollectionMatch> {
+        if (request.album.isBlank() || request.artist.isBlank()) return emptyList()
+        val wantedAlbum = normalize(request.album)
+        val wantedArtist = normalize(request.artist)
+        val out = ArrayList<CollectionMatch>()
+        for (country in listOf("TH", "US")) {
+            val response = runCatching {
+                requestText(
+                    "$ITUNES_SEARCH_URL?term=${encode(request.artist + " " + request.album)}" +
+                        "&entity=album&country=$country&limit=15",
+                )
+            }.getOrNull() ?: continue
+            val results = runCatching { JSONObject(response).optJSONArray("results") }.getOrNull()
+                ?: continue
+            for (index in 0 until results.length()) {
+                val item = results.optJSONObject(index) ?: continue
+                val id = item.optLong("collectionId", -1L).takeIf { it > 0L } ?: continue
+                if (!closeMatch(normalize(item.optString("artistName")), wantedArtist)) continue
+                val album = normalize(item.optString("collectionName"))
+                if (!closeMatch(album, wantedAlbum)) continue
+                var score = if (album == wantedAlbum) 300 else 120
+                if (item.optString("collectionExplicitness") == "explicit") score += 30
+                out += CollectionMatch(id, item.optString("artworkUrl100"), score)
+            }
+        }
+        return out
+    }
+
+    private fun findCollection(request: AnimatedArtworkRequest, allMatches: Boolean): List<CollectionMatch> {
         val queryText = listOf(request.title, request.artist, request.album)
             .filter { it.isNotBlank() }
             .joinToString(" ")
-        if (queryText.isBlank()) return null
+        if (queryText.isBlank()) return emptyList()
 
         val response = requestText(
             buildString {
@@ -73,16 +115,15 @@ class AppleMusicArtworkClient {
                 append(encode(queryText))
                 append("&entity=song&country=TH&limit=25")
             }
-        ) ?: return null
+        ) ?: return emptyList()
         val results = runCatching { JSONObject(response).optJSONArray("results") }.getOrNull()
-            ?: return null
+            ?: return emptyList()
 
         val wantedTitle = normalize(request.title)
         val wantedArtist = normalize(request.artist)
         val wantedAlbum = normalize(request.album)
         val wantedDuration = request.durationMs.takeIf { it > 0L }
-        var bestMatch: CollectionMatch? = null
-        var bestScore = Int.MIN_VALUE
+        val matches = ArrayList<CollectionMatch>()
 
         for (index in 0 until results.length()) {
             val item = results.optJSONObject(index) ?: continue
@@ -118,15 +159,14 @@ class AppleMusicArtworkClient {
                     else -> 0
                 }
             }
-            if (score > bestScore) {
-                bestScore = score
-                bestMatch = CollectionMatch(
-                    id = id,
-                    artworkUrl = item.optString("artworkUrl100"),
-                )
-            }
+            if (item.optString("collectionExplicitness") == "explicit") score += 30
+            matches += CollectionMatch(
+                id = id,
+                artworkUrl = item.optString("artworkUrl100"),
+                score = score,
+            )
         }
-        return bestMatch
+        return matches
     }
 
     private fun requestText(url: String): String? {
@@ -161,6 +201,7 @@ class AppleMusicArtworkClient {
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
 
     companion object {
+        private const val MAX_ALBUM_PAGES = 4
         private const val ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
         private const val APPLE_MUSIC_ALBUM_URL = "https://music.apple.com/th/album"
         private val USER_AGENT =

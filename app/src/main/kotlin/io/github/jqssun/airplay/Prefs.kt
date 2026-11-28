@@ -44,6 +44,7 @@ object Prefs {
     const val MUSIXMATCH_TOKEN = "musixmatch_token"; const val DEF_MUSIXMATCH_TOKEN = ""
     // Legacy on/off switch, only read to migrate to LYRICS_EXTRA_MODE.
     const val LYRICS_TRANSLATION = "lyrics_translation"; const val DEF_LYRICS_TRANSLATION = false
+    const val PREFER_EXPLICIT_LYRICS = "prefer_explicit_lyrics"; const val DEF_PREFER_EXPLICIT_LYRICS = true
     const val LYRICS_EXTRA_MODE = "lyrics_extra_mode"
     const val LYRICS_DELAY_MS = "lyrics_delay_ms"; const val DEF_LYRICS_DELAY_MS = 0
     const val LYRICS_DELAY_LIMIT_MS = 3000

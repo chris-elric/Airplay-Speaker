@@ -254,6 +254,7 @@ internal fun TvNowPlayingScreen(
     val appVolumeActivity by viewModel.appVolumeActivity.collectAsState()
     val motionArtworkEnabled by viewModel.motionArtworkEnabled.collectAsState()
     val fullscreenMotionArtwork by viewModel.fullscreenMotionArtwork.collectAsState()
+    val dolbyAtmos by viewModel.dolbyAtmos.collectAsState()
     val karaokeEnabled by viewModel.karaokeEnabled.collectAsState()
     val karaokeVocalLevel by viewModel.karaokeVocalLevel.collectAsState()
     val animatedArtworkUrl by viewModel.animatedArtworkUrl.collectAsState()
@@ -566,6 +567,7 @@ internal fun TvNowPlayingScreen(
                 paper = paper,
                 scale = scale,
                 playing = playing,
+                dolbyAtmos = dolbyAtmos,
                 audioMeterLevelProvider = audioMeterLevelProvider,
             )
         }
@@ -1529,6 +1531,20 @@ private fun Modifier.motionArtworkEdgeFeather(softLayer: Boolean): Modifier =
         )
     }
 
+/** Plain text pill; Dolby's trademarked logo artwork is deliberately not bundled. */
+@Composable
+private fun AtmosBadge(paper: Color, scale: Float) {
+    Text(
+        text = stringResource(R.string.badge_dolby_atmos),
+        color = paper.copy(alpha = 0.9f),
+        style = TextStyle(fontSize = (10.5f * scale).sp, fontWeight = FontWeight.Bold),
+        maxLines = 1,
+        modifier = Modifier
+            .border(1.dp, paper.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .padding(horizontal = (8f * scale).dp, vertical = (2f * scale).dp),
+    )
+}
+
 @Composable
 private fun FullScreenTrackHeader(
     track: TrackInfo,
@@ -1536,6 +1552,7 @@ private fun FullScreenTrackHeader(
     paper: Color,
     scale: Float,
     playing: Boolean,
+    dolbyAtmos: Boolean,
     audioMeterLevelProvider: () -> AudioMeterLevels,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -1553,15 +1570,21 @@ private fun FullScreenTrackHeader(
         )
         if (track.artist.isNotBlank()) {
             Spacer(Modifier.height((4f * scale).dp))
-            BouncingFadingText(
-                text = track.artist,
-                color = paper.copy(alpha = 0.78f),
-                style = TextStyle(
-                    fontSize = (15f * scale).sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BouncingFadingText(
+                    text = track.artist,
+                    color = paper.copy(alpha = 0.78f),
+                    style = TextStyle(
+                        fontSize = (15f * scale).sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (dolbyAtmos) {
+                    Spacer(Modifier.width((10f * scale).dp))
+                    AtmosBadge(paper = paper, scale = scale)
+                }
+            }
         }
     }
 }

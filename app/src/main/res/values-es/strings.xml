@@ -140,7 +140,7 @@
     <string name="setting_motion_artwork">Portada de álbum animada</string>
     <string name="setting_motion_artwork_desc">Activa las portadas en movimiento y los efectos de álbum cuando estén disponibles</string>
     <string name="setting_fullscreen_motion_artwork">Portada animada a pantalla completa</string>
-    <string name="setting_fullscreen_motion_artwork_desc">Llena el fondo del reproductor con la portada animada; desactívalo para conservar la portada animada clásica</string>
+    <string name="setting_fullscreen_motion_artwork_desc">Pantalla completa con la portada a un lado y la letra sobre un fondo difuminado con sus colores; sin portada animada usa la imagen de mayor resolución</string>
     <string name="setting_auto_fullscreen">Entrar a pantalla completa automáticamente</string>
     <string name="setting_auto_fullscreen_desc">Entra a pantalla completa cuando se conecta un cliente</string>
     <string name="setting_keep_screen_on">Mantener la pantalla encendida</string>
@@ -265,4 +265,7 @@
     <string name="karaoke_vocals">%1$d%% VOCES</string>
     <string name="karaoke_original">MEZCLA ORIGINAL</string>
     <string name="karaoke_hint">ARRIBA / ABAJO  VOCES\nIZQUIERDA / DERECHA  SELECCIONAR</string>
+    <string name="setting_prefer_explicit">Preferir versiones explícitas</string>
+    <string name="setting_prefer_explicit_desc">AirPlay no indica si suena la versión explícita o la censurada; al haber ambas, usa la letra de la explícita</string>
+    <string name="badge_dolby_atmos">Dolby Atmos</string>
 </resources>

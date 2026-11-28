@@ -74,6 +74,39 @@ internal class AppleMusicDirectClient(
         return null
     }
 
+    /**
+     * Apple Music catalogue search (developer token only; no account needed).
+     * Returns the raw JSON for the first storefront that answers.
+     */
+    fun searchCatalog(term: String, rawUserToken: String): String? {
+        val developer = developerToken() ?: return null
+        val userToken = normalizeUserToken(rawUserToken)
+        val storefronts = listOfNotNull(
+            userToken.takeIf { it.isNotEmpty() }?.let { storefront(it) },
+            DEFAULT_STOREFRONT,
+        ).distinct()
+        for (storefront in storefronts) {
+            val body = http.requestText(
+                "$AMP_BASE/v1/catalog/$storefront/search" + lyricsQuery(
+                    "term" to term,
+                    "types" to "songs",
+                    "limit" to "15",
+                ),
+                maxBytes = 768 * 1024,
+                connectTimeoutMs = 3_500,
+                readTimeoutMs = 6_000,
+                headers = mapOf(
+                    "Authorization" to "Bearer $developer",
+                    "Origin" to "https://music.apple.com",
+                    "Referer" to "https://music.apple.com/",
+                    "User-Agent" to BROWSER_USER_AGENT,
+                ),
+            )
+            if (body != null) return body
+        }
+        return null
+    }
+
     private fun request(url: String, userToken: String): LyricsHttpResponse {
         val developer = developerToken() ?: return LyricsHttpResponse(-1, null)
         return http.get(

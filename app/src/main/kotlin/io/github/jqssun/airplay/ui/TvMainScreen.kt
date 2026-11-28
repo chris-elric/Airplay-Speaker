@@ -785,6 +785,7 @@ private fun TvSettingsPanel(
     val advertiseVideo by viewModel.advertiseVideo.collectAsState()
     val motionArtworkEnabled by viewModel.motionArtworkEnabled.collectAsState()
     val fullscreenMotionArtwork by viewModel.fullscreenMotionArtwork.collectAsState()
+    val preferExplicitLyrics by viewModel.preferExplicitLyrics.collectAsState()
     val lyricsExtraMode by viewModel.lyricsExtraMode.collectAsState()
     val lyricsDelayMs by viewModel.lyricsDelayMs.collectAsState()
     val translationLanguage by viewModel.lyricsTranslationLanguage.collectAsState()
@@ -868,7 +869,14 @@ private fun TvSettingsPanel(
                     description = stringResource(R.string.setting_fullscreen_motion_artwork_desc),
                     checked = fullscreenMotionArtwork,
                     onCheckedChange = viewModel::setFullscreenMotionArtwork,
-                    enabled = motionArtworkEnabled,
+                )
+            }
+            item {
+                TvSettingCard(
+                    title = stringResource(R.string.setting_prefer_explicit),
+                    description = stringResource(R.string.setting_prefer_explicit_desc),
+                    checked = preferExplicitLyrics,
+                    onCheckedChange = viewModel::setPreferExplicitLyrics,
                 )
             }
             item {

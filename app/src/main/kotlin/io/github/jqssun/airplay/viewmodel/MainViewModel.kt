@@ -244,6 +244,14 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
     )
     val fullscreenMotionArtwork: StateFlow<Boolean> = _fullscreenMotionArtwork.asStateFlow()
 
+    private val _preferExplicitLyrics = MutableStateFlow(
+        prefs.getBoolean(Prefs.PREFER_EXPLICIT_LYRICS, Prefs.DEF_PREFER_EXPLICIT_LYRICS)
+    )
+    val preferExplicitLyrics: StateFlow<Boolean> = _preferExplicitLyrics.asStateFlow()
+
+    private val _dolbyAtmos = MutableStateFlow(false)
+    val dolbyAtmos: StateFlow<Boolean> = _dolbyAtmos.asStateFlow()
+
     private val _lyricsVisible = MutableStateFlow(
         prefs.getBoolean(Prefs.LYRICS_VISIBLE, Prefs.DEF_LYRICS_VISIBLE)
     )
@@ -605,6 +613,11 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
         _fullscreenMotionArtwork.value = v
         prefs.edit().putBoolean(Prefs.FULLSCREEN_MOTION_ARTWORK, v).apply()
     }
+    fun setPreferExplicitLyrics(v: Boolean) {
+        _preferExplicitLyrics.value = v
+        prefs.edit().putBoolean(Prefs.PREFER_EXPLICIT_LYRICS, v).apply()
+        service?.refreshLyrics()
+    }
     fun setLyricsVisible(v: Boolean) {
         _lyricsVisible.value = v
         prefs.edit().putBoolean(Prefs.LYRICS_VISIBLE, v).apply()
@@ -849,6 +862,7 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
             requestAnimatedArtworkIfNeeded(nextTrack)
             updateQueueTracks(it.dacpController?.queue?.value ?: DacpQueueState(), nextTrack)
             _lyrics.value = it.lyrics.value
+            _dolbyAtmos.value = it.dolbyAtmos.value
             _audioPositionMs.value = if (it.audioOnly.value) it.currentPositionMs() else 0L
             _audioOutputStatus.value = listOf(
                 it.audioRenderer.codecLabel,

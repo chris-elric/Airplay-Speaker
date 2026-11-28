@@ -81,8 +81,10 @@ class AppleMusicLyricsClient(
     }
 
     suspend fun find(request: LyricsRequest): LyricsState? = withContext(Dispatchers.IO) {
-        val cacheKey = listOf(request.title, request.artist, request.album, request.durationMs.toString())
-            .joinToString("\u0000") { it.trim().lowercase(Locale.ROOT) }
+        val cacheKey = listOf(
+            request.title, request.artist, request.album, request.durationMs.toString(),
+            settings().preferExplicit.toString(),
+        ).joinToString("\u0000") { it.trim().lowercase(Locale.ROOT) }
         synchronized(cache) { cache[cacheKey] }?.let { return@withContext it }
 
         val result = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) {
@@ -179,8 +181,38 @@ class AppleMusicLyricsClient(
         return null
     }
 
-    private suspend fun searchCandidateIds(request: LyricsRequest): List<Long> = coroutineScope {
-        searchRequests(request)
+    private val candidateCache = object : LinkedHashMap<String, List<AppleCandidate>>(8, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, List<AppleCandidate>>?,
+        ): Boolean = size > 8
+    }
+
+    private suspend fun searchCandidateIds(request: LyricsRequest): List<Long> =
+        candidatesFor(request).map { it.id }.take(MAX_LYRICS_CANDIDATES)
+
+    /** True when Apple lists the best-matching edit of this song with Dolby Atmos. */
+    suspend fun dolbyAtmos(request: LyricsRequest): Boolean = withContext(Dispatchers.IO) {
+        runCatching { candidatesFor(request).firstOrNull()?.dolbyAtmos == true }.getOrDefault(false)
+    }
+
+    private suspend fun candidatesFor(request: LyricsRequest): List<AppleCandidate> {
+        val config = settings()
+        val key = listOf(
+            request.title, request.artist, request.album, request.durationMs.toString(),
+            config.preferExplicit.toString(),
+        ).joinToString("\u0000") { it.trim().lowercase(Locale.ROOT) }
+        synchronized(candidateCache) { candidateCache[key] }?.let { return it }
+        val found = searchCandidates(request, config.preferExplicit, config.appleMediaUserToken)
+        if (found.isNotEmpty()) synchronized(candidateCache) { candidateCache[key] = found }
+        return found
+    }
+
+    private suspend fun searchCandidates(
+        request: LyricsRequest,
+        preferExplicit: Boolean,
+        userToken: String,
+    ): List<AppleCandidate> = coroutineScope {
+        val itunes = searchRequests(request)
             .map { searchRequest ->
                 async {
                     requestText(
@@ -198,11 +230,30 @@ class AppleMusicLyricsClient(
                     )
                 }
             }
-            .awaitAll()
-            .filterNotNull()
-            .flatMap { rankTrackIds(it, request) }
-            .distinct()
-            .take(MAX_LYRICS_CANDIDATES)
+        // The catalogue also knows the explicit edits and Atmos availability.
+        val catalog = searchTerms(request).take(2)
+            .map { term ->
+                async(Dispatchers.IO) {
+                    runCatching { appleDirect.searchCatalog(term, userToken) }.getOrNull()
+                        ?.let(AppleCatalog::toItunesJson)
+                }
+            }
+        val merged = LinkedHashMap<Long, AppleCandidate>()
+        (catalog + itunes).awaitAll().filterNotNull()
+            .flatMap { rankCandidates(it, request, preferExplicit) }
+            .forEach { candidate ->
+                val existing = merged[candidate.id]
+                merged[candidate.id] = if (existing == null) {
+                    candidate
+                } else {
+                    candidate.copy(
+                        score = maxOf(existing.score, candidate.score),
+                        explicit = existing.explicit || candidate.explicit,
+                        dolbyAtmos = existing.dolbyAtmos || candidate.dolbyAtmos,
+                    )
+                }
+            }
+        merged.values.sortedWith(compareByDescending<AppleCandidate> { it.score }.thenBy { it.id })
     }
 
     private suspend fun findUncached(
@@ -684,14 +735,38 @@ class AppleMusicLyricsClient(
             return null
         }
 
-        internal fun rankTrackIds(value: String, request: LyricsRequest): List<Long> {
+        internal fun rankTrackIds(
+            value: String,
+            request: LyricsRequest,
+            preferExplicit: Boolean = true,
+        ): List<Long> = rankCandidates(value, request, preferExplicit).map { it.id }.distinct()
+
+        /** "(Taylor's Version)", "- Live", "[Remastered]" ... as one comparable string. */
+        internal fun versionTag(title: String): String {
+            val tags = versionNoise.findAll(title).map { it.value } +
+                trailingVersionNoise.findAll(title).map { it.value }
+            return normalizeRaw(tags.joinToString(" "))
+        }
+
+        private fun normalizeRaw(value: String): String = Normalizer
+            .normalize(value, Normalizer.Form.NFKD)
+            .lowercase(Locale.ROOT)
+            .replace(combiningMarks, "")
+            .replace(nonAlphaNumeric, "")
+
+        internal fun rankCandidates(
+            value: String,
+            request: LyricsRequest,
+            preferExplicit: Boolean = true,
+        ): List<AppleCandidate> {
             val results = runCatching { JSONObject(value).optJSONArray("results") }.getOrNull()
                 ?: return emptyList()
             val wantedTitle = normalize(request.title)
             val wantedArtist = normalize(request.artist)
             val wantedPrimaryArtist = normalize(primarySearchArtist(request.artist))
             val wantedAlbum = normalize(request.album)
-            val ranked = mutableListOf<Pair<Long, Int>>()
+            val ranked = mutableListOf<AppleCandidate>()
+            val wantedTag = versionTag(request.title)
             for (index in 0 until results.length()) {
                 val item = results.optJSONObject(index) ?: continue
                 val title = normalize(item.optString("trackName"))
@@ -748,18 +823,35 @@ class AppleMusicLyricsClient(
                         else -> -(durationDifference / 1_000L).coerceAtMost(120L).toInt()
                     }
                 }
+                // "Speak Now" and "Speak Now (Taylor's Version)" are different
+                // recordings: the version tag has to agree, not be ignored.
+                val candidateTag = versionTag(item.optString("trackName"))
+                score += when {
+                    wantedTag == candidateTag -> if (wantedTag.isNotEmpty()) 120 else 0
+                    wantedTag.isNotEmpty() && candidateTag.isNotEmpty() -> 10
+                    wantedTag.isNotEmpty() -> -80
+                    else -> -40
+                }
+                // AirPlay does not say whether the explicit or the clean edit is
+                // playing, so the user's preference breaks the tie.
+                val explicitness = item.optString("trackExplicitness")
+                val isExplicit = explicitness == "explicit"
+                score += when (explicitness) {
+                    "explicit" -> if (preferExplicit) 60 else -60
+                    "cleaned" -> if (preferExplicit) -60 else 60
+                    else -> 0
+                }
+                val traits = item.optJSONArray("audioTraits")
+                val atmos = traits != null &&
+                    (0 until traits.length()).any { traits.optString(it) == "atmos" }
                 val id = item.optLong("trackId", -1L)
                 if (id > 0L) {
-                    ranked += id to score
+                    ranked += AppleCandidate(id, score, isExplicit, atmos)
                 }
             }
-            return ranked
-                .sortedWith(
-                    compareByDescending<Pair<Long, Int>> { it.second }
-                        .thenBy { it.first },
-                )
-                .map { it.first }
-                .distinct()
+            return ranked.sortedWith(
+                compareByDescending<AppleCandidate> { it.score }.thenBy { it.id },
+            )
         }
 
         internal fun rankCollectionIds(value: String, request: LyricsRequest): List<Long> {

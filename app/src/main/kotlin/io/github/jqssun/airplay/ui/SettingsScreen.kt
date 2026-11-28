@@ -47,6 +47,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val idlePreview by viewModel.idlePreview.collectAsState()
     val motionArtworkEnabled by viewModel.motionArtworkEnabled.collectAsState()
     val fullscreenMotionArtwork by viewModel.fullscreenMotionArtwork.collectAsState()
+    val preferExplicitLyrics by viewModel.preferExplicitLyrics.collectAsState()
     val autoFullscreen by viewModel.autoFullscreen.collectAsState()
     val keepScreenOn by viewModel.keepScreenOn.collectAsState()
     val advertiseVideo by viewModel.advertiseVideo.collectAsState()
@@ -213,7 +214,13 @@ fun SettingsScreen(viewModel: MainViewModel) {
             description = stringResource(R.string.setting_fullscreen_motion_artwork_desc),
             checked = fullscreenMotionArtwork,
             onCheckedChange = { viewModel.setFullscreenMotionArtwork(it) },
-            enabled = motionArtworkEnabled,
+        )
+
+        SettingSwitch(
+            title = stringResource(R.string.setting_prefer_explicit),
+            description = stringResource(R.string.setting_prefer_explicit_desc),
+            checked = preferExplicitLyrics,
+            onCheckedChange = { viewModel.setPreferExplicitLyrics(it) },
         )
 
         SettingSwitch(

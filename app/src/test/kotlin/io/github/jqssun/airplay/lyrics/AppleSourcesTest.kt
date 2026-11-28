@@ -208,4 +208,49 @@ class AppleSourcesTest {
         assertEquals(listOf("", "romaji:你好"), out)
         assertNull(Romanizer().romanize(listOf(LyricLine(0, "Hello"))))
     }
+
+    private fun catalogJson(vararg rows: String) =
+        """{"results":{"songs":{"data":[${rows.joinToString(",")}]}}}"""
+
+    private fun row(id: Long, name: String, album: String, rating: String?, ms: Long, atmos: Boolean = false) =
+        """{"id":"$id","attributes":{"name":"$name","artistName":"A","albumName":"$album",""" +
+            (rating?.let { """"contentRating":"$it",""" } ?: "") +
+            """"durationInMillis":$ms,"audioTraits":[${if (atmos) "\"atmos\"," else ""}"lossless"]}}"""
+
+    @Test
+    fun explicitEditionWinsOverCleanWhenPreferred() {
+        val json = AppleCatalog.toItunesJson(
+            catalogJson(
+                row(1, "pretty isn’t pretty", "GUTS", "clean", 199422, true),
+                row(2, "pretty isn’t pretty", "GUTS", "explicit", 199422, true),
+            ),
+        )!!
+        val request = LyricsRequest("Pretty Isn’t Pretty", "A", "GUTS", 199000)
+        assertEquals(2L, AppleMusicLyricsClient.rankTrackIds(json, request, true).first())
+        assertEquals(1L, AppleMusicLyricsClient.rankTrackIds(json, request, false).first())
+        assertTrue(AppleMusicLyricsClient.rankCandidates(json, request).first().dolbyAtmos)
+    }
+
+    @Test
+    fun versionTagKeepsTaylorsVersionApartFromOriginal() {
+        val json = AppleCatalog.toItunesJson(
+            catalogJson(
+                row(10, "Speak Now", "Speak Now", null, 240760),
+                row(11, "Speak Now (Taylor's Version)", "Speak Now (Taylor's Version)", null, 242473),
+            ),
+        )!!
+        val tv = LyricsRequest("Speak Now (Taylor’s Version)", "A", "Speak Now (Taylor’s Version)", 242000)
+        assertEquals(11L, AppleMusicLyricsClient.rankTrackIds(json, tv).first())
+        val original = LyricsRequest("Speak Now", "A", "Speak Now", 240760)
+        assertEquals(10L, AppleMusicLyricsClient.rankTrackIds(json, original).first())
+    }
+
+    @Test
+    fun shortTitleMatchesDifferentCase() {
+        val json = AppleCatalog.toItunesJson(
+            catalogJson(row(5, "n/A", "POST HUMAN: NeX GEn", "explicit", 200237)),
+        )!!
+        val request = LyricsRequest("N/A", "A", "POST HUMAN: NeX GEn", 200000)
+        assertEquals(listOf(5L), AppleMusicLyricsClient.rankTrackIds(json, request))
+    }
 }

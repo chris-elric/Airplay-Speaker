@@ -176,11 +176,14 @@ class AirPlayService : Service(), RaopCallbackHandler, ClassicRaopCallbackHandle
                 appleMediaUserToken = prefs.getString(Prefs.APPLE_MEDIA_USER_TOKEN, Prefs.DEF_APPLE_MEDIA_USER_TOKEN).orEmpty(),
                 musixmatchToken = prefs.getString(Prefs.MUSIXMATCH_TOKEN, Prefs.DEF_MUSIXMATCH_TOKEN).orEmpty(),
                 extraMode = Prefs.lyricsExtraMode(prefs),
+                preferExplicit = prefs.getBoolean(Prefs.PREFER_EXPLICIT_LYRICS, Prefs.DEF_PREFER_EXPLICIT_LYRICS),
                 translationLanguage = prefs.getString(Prefs.LYRICS_TRANSLATION_LANGUAGE, Prefs.DEF_LYRICS_TRANSLATION_LANGUAGE)
                     .orEmpty().ifBlank { Prefs.DEF_LYRICS_TRANSLATION_LANGUAGE },
             )
         },
     )
+    private val _dolbyAtmos = MutableStateFlow(false)
+    val dolbyAtmos = _dolbyAtmos.asStateFlow()
     private var lastLyricsRequest: LyricsRequest? = null
     private val _lyrics = MutableStateFlow(LyricsState())
     val lyrics = _lyrics.asStateFlow()
@@ -1084,6 +1087,7 @@ class AirPlayService : Service(), RaopCallbackHandler, ClassicRaopCallbackHandle
 
         lyricsJob?.cancel()
         lyricsKey = key
+        _dolbyAtmos.value = false
         _lyrics.value = LyricsState(LyricsStatus.LOADING)
         log("Lyrics: searching Apple Music for ${info.artist} - ${info.title}")
         // Parsing and timeline repair stay off Main so a large Apple response
@@ -1095,6 +1099,12 @@ class AirPlayService : Service(), RaopCallbackHandler, ClassicRaopCallbackHandle
                 album = info.album,
                 durationMs = duration,
             )
+            launch {
+                val atmos = withTimeoutOrNull(LYRICS_SEARCH_WINDOW_MS) {
+                    appleMusicLyricsClient.dolbyAtmos(request)
+                } ?: false
+                synchronized(this@AirPlayService) { if (lyricsKey == key) _dolbyAtmos.value = atmos }
+            }
             val appleResult = withTimeoutOrNull(LYRICS_SEARCH_WINDOW_MS) {
                 appleMusicLyricsClient.find(request)
             }
@@ -1125,6 +1135,12 @@ class AirPlayService : Service(), RaopCallbackHandler, ClassicRaopCallbackHandle
                 }
             }
         }
+    }
+
+    /** Re-runs the lyric search for the current song (e.g. after the explicit/clean preference changes). */
+    fun refreshLyrics() {
+        synchronized(this) { lyricsKey = "" }
+        _requestLyricsIfReady()
     }
 
     /** Called when the translation/romanization setting changes, so the current song updates immediately. */

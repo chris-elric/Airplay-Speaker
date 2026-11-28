@@ -140,7 +140,7 @@
     <string name="setting_motion_artwork">Animated album artwork</string>
     <string name="setting_motion_artwork_desc">Enable moving artwork and album motion effects when available</string>
     <string name="setting_fullscreen_motion_artwork">Full-screen motion artwork</string>
-    <string name="setting_fullscreen_motion_artwork_desc">Fill the player background with moving artwork; turn off to keep the classic animated cover</string>
+    <string name="setting_fullscreen_motion_artwork_desc">Full-screen layout: cover on one side, lyrics over a blurred field in its colors; uses the sharpest still image when there is no animated cover</string>
     <string name="setting_auto_fullscreen">Enter fullscreen automatically</string>
     <string name="setting_auto_fullscreen_desc">Enter fullscreen when a client connects</string>
     <string name="setting_keep_screen_on">Keep screen on</string>
@@ -263,4 +263,7 @@
     <string name="karaoke_vocals">%1$d%% VOCALS</string>
     <string name="karaoke_original">ORIGINAL MIX</string>
     <string name="karaoke_hint">UP / DOWN  VOCALS\nLEFT / RIGHT  SELECT</string>
+    <string name="setting_prefer_explicit">Prefer explicit versions</string>
+    <string name="setting_prefer_explicit_desc">AirPlay does not say whether the explicit or clean edit is playing; match lyrics to the explicit one when both exist</string>
+    <string name="badge_dolby_atmos">Dolby Atmos</string>
 </resources>

@@ -31,6 +31,8 @@ data class LyricsSettings(
     val extraMode: LyricsExtraMode = LyricsExtraMode.OFF,
     /** BCP-47 language code such as "es". */
     val translationLanguage: String = "es",
+    /** AirPlay never says which edit plays, so choose explicit over clean when both exist. */
+    val preferExplicit: Boolean = true,
 ) {
     val translationEnabled: Boolean get() = extraMode.wantsTranslation
     val romanizationEnabled: Boolean get() = extraMode.wantsRomanization
