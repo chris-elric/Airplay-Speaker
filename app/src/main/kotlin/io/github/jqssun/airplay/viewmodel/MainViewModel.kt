@@ -422,6 +422,11 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
     val animatedArtworkCover: StateFlow<Bitmap?> = _animatedArtworkCover.asStateFlow()
     private val _animatedArtworkPreview = MutableStateFlow<Bitmap?>(null)
     val animatedArtworkPreview: StateFlow<Bitmap?> = _animatedArtworkPreview.asStateFlow()
+    private val _highResArtwork = MutableStateFlow<Bitmap?>(null)
+    /** Best-resolution sleeve from Apple's catalogue, independent of motion artwork. */
+    val highResArtwork: StateFlow<Bitmap?> = _highResArtwork.asStateFlow()
+    private var highResKey = ""
+    private var highResJob: Job? = null
     private var animatedArtworkKey = ""
     private var animatedArtworkJob: Job? = null
 
@@ -859,6 +864,7 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
                 localPreviousTrack = priorTrack
             }
             _trackInfo.value = nextTrack
+            requestHighResArtworkIfNeeded(nextTrack)
             requestAnimatedArtworkIfNeeded(nextTrack)
             updateQueueTracks(it.dacpController?.queue?.value ?: DacpQueueState(), nextTrack)
             _lyrics.value = it.lyrics.value
@@ -958,6 +964,40 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
     private fun TrackInfo.sameSongAs(other: TrackInfo): Boolean =
         identityKey().isNotEmpty() && identityKey() == other.identityKey()
 
+    private fun requestHighResArtworkIfNeeded(track: TrackInfo) {
+        val key = listOf(track.title, track.artist, track.album)
+            .joinToString("\u0000") { it.trim().lowercase(Locale.ROOT) }
+        if (key == highResKey) return
+        highResKey = key
+        highResJob?.cancel()
+        _highResArtwork.value = null
+        if (track.title.isBlank() || track.artist.isBlank()) return
+        highResJob = viewModelScope.launch {
+            val urls = animatedArtworkClient.findHighResolutionArtworkUrls(
+                AnimatedArtworkRequest(
+                    title = track.title,
+                    artist = track.artist,
+                    album = track.album,
+                    durationMs = track.durationMs,
+                )
+            )
+            // Keep decoded size within what a 2 GB TV can hold.
+            val edge = if (Runtime.getRuntime().maxMemory() < 256L * 1024 * 1024) 1536 else 2048
+            for (url in urls) {
+                val bitmap = remoteArtworkLoader.load(
+                    url,
+                    targetEdgePx = edge,
+                    maxBytes = 16 * 1024 * 1024,
+                )
+                if (highResKey != key) return@launch
+                if (bitmap != null) {
+                    _highResArtwork.value = bitmap
+                    return@launch
+                }
+            }
+        }
+    }
+
     private fun requestAnimatedArtworkIfNeeded(track: TrackInfo) {
         if (!_motionArtworkEnabled.value) return
         val key = listOf(track.title, track.artist, track.album)
@@ -983,9 +1023,6 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
             if (animatedArtworkKey != key) return@launch
             _animatedArtworkUrl.value = result?.motionUrl
             _animatedArtworkFullScreenUrl.value = result?.fullScreenMotionUrl
-
-            val staticCover = result?.staticArtworkUrl?.let { remoteArtworkLoader.load(it) }
-            if (animatedArtworkKey == key) _animatedArtworkCover.value = staticCover
 
             val preview = result?.motionPreviewUrl?.let {
                 remoteArtworkLoader.load(it, targetEdgePx = 960)

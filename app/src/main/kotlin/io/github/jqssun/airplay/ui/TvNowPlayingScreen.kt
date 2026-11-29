@@ -263,6 +263,7 @@ internal fun TvNowPlayingScreen(
     val animatedArtworkUrl by viewModel.animatedArtworkUrl.collectAsState()
     val animatedArtworkFullScreenUrl by viewModel.animatedArtworkFullScreenUrl.collectAsState()
     val animatedArtworkCover by viewModel.animatedArtworkCover.collectAsState()
+    val highResArtwork by viewModel.highResArtwork.collectAsState()
     val animatedArtworkPreview by viewModel.animatedArtworkPreview.collectAsState()
     val lyricsVisible by viewModel.lyricsVisible.collectAsState()
     val previousTrack by viewModel.previousTrack.collectAsState()
@@ -272,7 +273,7 @@ internal fun TvNowPlayingScreen(
     val audioMeterLevelProvider = remember(viewModel) {
         { viewModel.sampleAudioMeterLevels() }
     }
-    val displayArtwork = if (motionArtworkEnabled) animatedArtworkCover ?: track.coverArt else track.coverArt
+    val displayArtwork = highResArtwork ?: animatedArtworkCover ?: track.coverArt
     // Animated artwork can cut to very different frames. Apple-style ambient
     // colour remains anchored to the canonical still cover so the room does
     // not flash while the cover video plays.

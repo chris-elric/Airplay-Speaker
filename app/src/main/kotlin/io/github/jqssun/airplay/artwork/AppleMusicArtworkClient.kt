@@ -39,6 +39,19 @@ class AppleMusicArtworkClient {
             }.getOrNull()
         }
 
+    /**
+     * Apple's CDN serves any square size up to the master (often 3000 px or
+     * more). Returns candidate URLs from largest to smallest so the caller
+     * keeps the first one that exists.
+     */
+    suspend fun findHighResolutionArtworkUrls(request: AnimatedArtworkRequest): List<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val base = findCollections(request).firstOrNull()?.artworkUrl.orEmpty()
+                artworkSizeCandidates(base)
+            }.getOrDefault(emptyList())
+        }
+
     suspend fun findSquareMotionArtwork(request: AnimatedArtworkRequest): AnimatedArtworkResult? =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -373,6 +386,18 @@ class AppleMusicArtworkClient {
             } == true
             if (uri.scheme != "https" || !trustedHost) return null
             return decoded
+        }
+
+        private val ARTWORK_SIZES = listOf(3000, 2400, 1800, 1400, 1200)
+
+        internal fun artworkSizeCandidates(value: String): List<String> {
+            if (highResolutionArtworkUrl(value) == null) return emptyList()
+            return ARTWORK_SIZES.map { size ->
+                value.replace(
+                    Regex("/\\d+x\\d+bb(?=\\.)", RegexOption.IGNORE_CASE),
+                    "/${size}x${size}bb",
+                )
+            }.distinct()
         }
 
         internal fun highResolutionArtworkUrl(value: String): String? {

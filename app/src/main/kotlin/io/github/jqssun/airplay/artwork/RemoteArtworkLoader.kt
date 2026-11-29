@@ -24,6 +24,7 @@ class RemoteArtworkLoader {
     suspend fun load(
         url: String,
         targetEdgePx: Int = ArtworkDecoder.TARGET_EDGE_PX,
+        maxBytes: Int = MAX_ARTWORK_BYTES,
     ): Bitmap? = withContext(Dispatchers.IO) {
         if (!isTrustedArtworkUrl(url)) return@withContext null
         val cacheKey = "$targetEdgePx\u0000$url"
@@ -40,10 +41,12 @@ class RemoteArtworkLoader {
             try {
                 if (connection.responseCode !in 200..299) return@runCatching null
                 val length = connection.contentLengthLong
-                if (length > MAX_ARTWORK_BYTES) return@runCatching null
-                val bytes = connection.inputStream.use(::readBoundedArtwork)
+                if (length > maxBytes) return@runCatching null
+                val bytes = connection.inputStream.use { readBoundedArtwork(it, maxBytes) }
                     ?: return@runCatching null
-                ArtworkDecoder.decode(bytes, targetEdgePx)?.also { memoryCache.put(cacheKey, it) }
+                ArtworkDecoder.decode(bytes, targetEdgePx)?.also {
+                    if (it.allocationByteCount <= CACHE_BYTES) memoryCache.put(cacheKey, it)
+                }
             } finally {
                 connection.disconnect()
             }
@@ -59,7 +62,7 @@ class RemoteArtworkLoader {
     }
 
     /** Reject chunked responses that grow past our memory budget. */
-    private fun readBoundedArtwork(input: java.io.InputStream): ByteArray? {
+    private fun readBoundedArtwork(input: java.io.InputStream, maxBytes: Int): ByteArray? {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(16 * 1_024)
         var total = 0
@@ -67,7 +70,7 @@ class RemoteArtworkLoader {
             val count = input.read(buffer)
             if (count < 0) break
             total += count
-            if (total > MAX_ARTWORK_BYTES) return null
+            if (total > maxBytes) return null
             output.write(buffer, 0, count)
         }
         return output.toByteArray()
