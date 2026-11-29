@@ -13,6 +13,7 @@ internal data class CatalogSong(
     val durationMs: Long,
     val artworkTemplate: String,
     val width: Int,
+    val albumId: Long = 0L,
 )
 
 /** Picks the catalogue sleeve that belongs to the exact edition being played. */
@@ -42,6 +43,8 @@ internal object CatalogArtworkMatcher {
                         durationMs = attributes.optLong("durationInMillis", 0L),
                         artworkTemplate = url,
                         width = artwork.optInt("width", 0),
+                        albumId = Regex("/album/[^/?]+/(\\d+)")
+                            .find(attributes.optString("url"))?.groupValues?.get(1)?.toLongOrNull() ?: 0L,
                     ),
                 )
             }
@@ -67,7 +70,7 @@ internal object CatalogArtworkMatcher {
         return alnum(stripped.replace(Regex("-\\s*(single|ep)\\s*$"), ""))
     }
 
-    private fun isSingle(value: String) =
+    internal fun isSingle(value: String) =
         Regex("-\\s*(single|ep)\\s*$").containsMatchIn(fold(value).trim())
 
     /** Every credited artist: the artist field plus "(feat. ...)" inside the title. */
@@ -155,6 +158,32 @@ internal object CatalogArtworkMatcher {
             .filter { it.second != Int.MIN_VALUE && it.second >= MIN_SCORE }
         val top = scored.maxOfOrNull { it.second } ?: return null
         return scored.filter { it.second >= top - 5 }.maxByOrNull { it.first.width }?.first
+    }
+
+    /**
+     * Album ids of the exact edition being played: the best match's album plus
+     * its clean/explicit twins (same name and kind). Never another album that
+     * merely contains a song with the same title.
+     */
+    fun albumIds(
+        songs: List<CatalogSong>,
+        title: String,
+        artist: String,
+        album: String,
+        durationMs: Long,
+    ): List<Long> {
+        val best = best(songs, title, artist, album, durationMs) ?: return emptyList()
+        val key = albumKey(best.album)
+        val single = isSingle(best.album)
+        val bestScore = score(best, title, artist, album, durationMs)
+        return songs
+            .filter {
+                it.albumId > 0L && albumKey(it.album) == key && isSingle(it.album) == single &&
+                    score(it, title, artist, album, durationMs) >= bestScore - 70
+            }
+            .sortedByDescending { score(it, title, artist, album, durationMs) }
+            .map { it.albumId }
+            .distinct()
     }
 
     /** Largest first: the real master size, then common sizes as fallbacks. */

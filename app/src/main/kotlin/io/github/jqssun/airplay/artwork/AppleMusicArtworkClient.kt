@@ -72,9 +72,10 @@ class AppleMusicArtworkClient {
     suspend fun findSquareMotionArtwork(request: AnimatedArtworkRequest): AnimatedArtworkResult? =
         withContext(Dispatchers.IO) {
             runCatching {
-                // Clean and explicit editions are separate albums and often only
-                // one of them carries the motion video, so try each in turn.
-                for (collection in findCollections(request).take(MAX_ALBUM_PAGES)) {
+                // Only the exact edition being played may supply motion: a
+                // single and its album share song titles but not sleeves.
+                // Clean and explicit twins of that edition are tried in turn.
+                for (collection in motionCandidates(request).take(MAX_ALBUM_PAGES)) {
                     val albumPage = requestText("$APPLE_MUSIC_ALBUM_URL/${collection.id}") ?: continue
                     val motion = parseMotionArtwork(albumPage) ?: continue
                     return@withContext AnimatedArtworkResult(
@@ -88,10 +89,40 @@ class AppleMusicArtworkClient {
             }.getOrNull()
         }
 
+    private fun motionCandidates(request: AnimatedArtworkRequest): List<CollectionMatch> {
+        val catalogIds = runCatching {
+            val bodies = catalog.searchCatalogIn(
+                "${request.artist} ${request.title}".trim(),
+                CATALOG_STOREFRONTS,
+            )
+            if (bodies.isEmpty()) {
+                null
+            } else {
+                CatalogArtworkMatcher.albumIds(
+                    bodies.flatMap(CatalogArtworkMatcher::parse),
+                    request.title, request.artist, request.album, request.durationMs,
+                )
+            }
+        }.getOrNull()
+        if (catalogIds != null) return catalogIds.map { CollectionMatch(it, "") }
+
+        // Catalogue unreachable: fall back to iTunes, still restricted to the
+        // album that was asked for.
+        val found = findCollections(request)
+        if (request.album.isBlank()) return found.take(1)
+        val wantedKey = CatalogArtworkMatcher.albumKey(request.album)
+        val wantedSingle = request.album.contains(Regex("-\\s*(single|ep)\\s*$", RegexOption.IGNORE_CASE))
+        return found.filter {
+            CatalogArtworkMatcher.albumKey(it.albumName) == wantedKey &&
+                it.albumName.contains(Regex("-\\s*(single|ep)\\s*$", RegexOption.IGNORE_CASE)) == wantedSingle
+        }
+    }
+
     private data class CollectionMatch(
         val id: Long,
         val artworkUrl: String,
         val score: Int = 0,
+        val albumName: String = "",
     )
 
     /** Albums that might hold the cover, best first; explicit editions rank above clean ones. */
@@ -129,7 +160,7 @@ class AppleMusicArtworkClient {
                 if (!closeMatch(album, wantedAlbum)) continue
                 var score = if (album == wantedAlbum) 300 else 120
                 if (item.optString("collectionExplicitness") == "explicit") score += 30
-                out += CollectionMatch(id, item.optString("artworkUrl100"), score)
+                out += CollectionMatch(id, item.optString("artworkUrl100"), score, item.optString("collectionName"))
             }
         }
         return out
@@ -198,6 +229,7 @@ class AppleMusicArtworkClient {
                 id = id,
                 artworkUrl = item.optString("artworkUrl100"),
                 score = score,
+                albumName = item.optString("collectionName"),
             )
         }
         return matches

@@ -48,4 +48,31 @@ class ArtworkMatcherTest {
         val urls = CatalogArtworkMatcher.urlsFor(song("a", "b", "c", 1, 4000))
         assertEquals("https://is1-ssl.mzstatic.com/x/4000x4000bb.jpg", urls.first())
     }
+
+    @Test
+    fun motionStaysInsideTheExactEdition() {
+        fun row(name: String, album: String, ms: Long, id: Long) =
+            CatalogSong(name, "Olivia Rodrigo & Chappell Roan", album, ms, "t/{w}x{h}bb.{f}", 3000, id)
+        val songs = listOf(
+            CatalogSong("expectations", "Olivia Rodrigo", "you seem pretty sad for a girl so in love", 221958, "t", 4000, 111),
+            row("expectations", "expectations - Single", 223935, 222),
+        )
+        assertEquals(
+            listOf(222L),
+            CatalogArtworkMatcher.albumIds(songs, "expectations", "Olivia Rodrigo, Chappell Roan", "expectations - Single", 223935),
+        )
+    }
+
+    @Test
+    fun epDoesNotBorrowTheSinglesAlbum() {
+        val songs = listOf(
+            CatalogSong("Tendria que hablar de luz", "Ed Maverick", "Tendria que hablar de luz - Single", 200000, "t", 3000, 1),
+            CatalogSong("Tendria que hablar de luz", "Ed Maverick", "Tendria que hablar de luz (Apple Music Sessions) - EP", 200500, "t", 3000, 2),
+        )
+        val ids = CatalogArtworkMatcher.albumIds(
+            songs, "Tendria que hablar de luz", "Ed Maverick",
+            "Tendria que hablar de luz (Apple Music Sessions) - EP", 200500,
+        )
+        assertEquals(listOf(2L), ids)
+    }
 }
