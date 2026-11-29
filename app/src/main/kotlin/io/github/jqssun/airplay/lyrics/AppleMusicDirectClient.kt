@@ -14,7 +14,6 @@ internal class AppleMusicDirectClient(
     private val http: LyricsHttp,
     private val log: (String) -> Unit,
 ) {
-    @Volatile private var developerToken: String? = null
     @Volatile private var storefrontFor: Pair<String, String>? = null
 
     /**
@@ -107,6 +106,29 @@ internal class AppleMusicDirectClient(
         return null
     }
 
+    /** Raw catalogue song search in each given storefront (developer token only). */
+    fun searchCatalogIn(term: String, storefronts: List<String>): List<String> {
+        val developer = developerToken() ?: return emptyList()
+        return storefronts.mapNotNull { storefront ->
+            http.requestText(
+                "$AMP_BASE/v1/catalog/$storefront/search" + lyricsQuery(
+                    "term" to term,
+                    "types" to "songs",
+                    "limit" to "15",
+                ),
+                maxBytes = 768 * 1024,
+                connectTimeoutMs = 3_500,
+                readTimeoutMs = 6_000,
+                headers = mapOf(
+                    "Authorization" to "Bearer $developer",
+                    "Origin" to "https://music.apple.com",
+                    "Referer" to "https://music.apple.com/",
+                    "User-Agent" to BROWSER_USER_AGENT,
+                ),
+            )
+        }
+    }
+
     private fun request(url: String, userToken: String): LyricsHttpResponse {
         val developer = developerToken() ?: return LyricsHttpResponse(-1, null)
         return http.get(
@@ -188,6 +210,8 @@ internal class AppleMusicDirectClient(
     }
 
     companion object {
+        /** Shared so every client reuses the one web-player token fetch. */
+        @Volatile private var developerToken: String? = null
         private const val AMP_BASE = "https://amp-api.music.apple.com"
         private const val DEFAULT_STOREFRONT = "us"
         private const val MAX_BYTES = 2 * 1024 * 1024

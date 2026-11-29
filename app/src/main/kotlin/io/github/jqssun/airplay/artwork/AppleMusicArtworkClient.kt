@@ -31,6 +31,11 @@ data class AnimatedArtworkResult(
  */
 class AppleMusicArtworkClient {
 
+    private val catalog = io.github.jqssun.airplay.lyrics.AppleMusicDirectClient(
+        io.github.jqssun.airplay.lyrics.LyricsHttp({ }, USER_AGENT),
+        { },
+    )
+
     /** Resolves a normal sleeve without fetching or parsing the album page. */
     suspend fun findStaticArtwork(request: AnimatedArtworkRequest): String? =
         withContext(Dispatchers.IO) {
@@ -46,6 +51,18 @@ class AppleMusicArtworkClient {
      */
     suspend fun findHighResolutionArtworkUrls(request: AnimatedArtworkRequest): List<String> =
         withContext(Dispatchers.IO) {
+            // Catalogue first: it knows the exact edition (single vs album,
+            // Deluxe vs Expanded) and the real master size of its sleeve.
+            val fromCatalog = runCatching {
+                val songs = catalog.searchCatalogIn(
+                    "${request.artist} ${request.title}".trim(),
+                    CATALOG_STOREFRONTS,
+                ).flatMap(CatalogArtworkMatcher::parse)
+                CatalogArtworkMatcher.best(
+                    songs, request.title, request.artist, request.album, request.durationMs,
+                )?.let(CatalogArtworkMatcher::urlsFor)
+            }.getOrNull()
+            if (!fromCatalog.isNullOrEmpty()) return@withContext fromCatalog
             runCatching {
                 val base = findCollections(request).firstOrNull()?.artworkUrl.orEmpty()
                 artworkSizeCandidates(base)
@@ -79,7 +96,10 @@ class AppleMusicArtworkClient {
 
     /** Albums that might hold the cover, best first; explicit editions rank above clean ones. */
     private fun findCollections(request: AnimatedArtworkRequest): List<CollectionMatch> {
+        // An edition name Apple does not use ("Deluxe" vs "Expanded") can make the
+        // search return unrelated songs, so retry without the album text.
         val songs = findCollection(request, allMatches = true)
+            .ifEmpty { findCollection(request.copy(album = ""), allMatches = true) }
         val albums = findAlbumCollections(request)
         return (songs + albums)
             .groupBy { it.id }
@@ -89,7 +109,7 @@ class AppleMusicArtworkClient {
 
     private fun findAlbumCollections(request: AnimatedArtworkRequest): List<CollectionMatch> {
         if (request.album.isBlank() || request.artist.isBlank()) return emptyList()
-        val wantedAlbum = normalize(request.album)
+        val wantedAlbum = CatalogArtworkMatcher.albumKey(request.album)
         val wantedArtist = normalize(request.artist)
         val out = ArrayList<CollectionMatch>()
         for (country in listOf("TH", "US")) {
@@ -105,7 +125,7 @@ class AppleMusicArtworkClient {
                 val item = results.optJSONObject(index) ?: continue
                 val id = item.optLong("collectionId", -1L).takeIf { it > 0L } ?: continue
                 if (!closeMatch(normalize(item.optString("artistName")), wantedArtist)) continue
-                val album = normalize(item.optString("collectionName"))
+                val album = CatalogArtworkMatcher.albumKey(item.optString("collectionName"))
                 if (!closeMatch(album, wantedAlbum)) continue
                 var score = if (album == wantedAlbum) 300 else 120
                 if (item.optString("collectionExplicitness") == "explicit") score += 30
@@ -134,7 +154,7 @@ class AppleMusicArtworkClient {
 
         val wantedTitle = normalize(request.title)
         val wantedArtist = normalize(request.artist)
-        val wantedAlbum = normalize(request.album)
+        val wantedAlbum = CatalogArtworkMatcher.albumKey(request.album)
         val wantedDuration = request.durationMs.takeIf { it > 0L }
         val matches = ArrayList<CollectionMatch>()
 
@@ -143,7 +163,7 @@ class AppleMusicArtworkClient {
             val id = item.optLong("collectionId", -1L).takeIf { it > 0L } ?: continue
             val title = normalize(item.optString("trackName"))
             val artist = normalize(item.optString("artistName"))
-            val album = normalize(item.optString("collectionName"))
+            val album = CatalogArtworkMatcher.albumKey(item.optString("collectionName"))
             val titleMatches = closeMatch(title, wantedTitle)
             val artistMatches = closeMatch(artist, wantedArtist)
             val albumMatches = wantedAlbum.isNotEmpty() && closeMatch(album, wantedAlbum)
@@ -166,7 +186,8 @@ class AppleMusicArtworkClient {
             if (titleMatches && wantedDuration != null && candidateDuration > 0L) {
                 val difference = kotlin.math.abs(candidateDuration - wantedDuration)
                 score += when {
-                    difference <= 2_000L -> 45
+                    difference <= 1_000L -> 90
+                    difference <= 2_500L -> 50
                     difference <= 6_000L -> 20
                     difference > 15_000L -> -50
                     else -> 0
@@ -215,6 +236,7 @@ class AppleMusicArtworkClient {
 
     companion object {
         private const val MAX_ALBUM_PAGES = 4
+        private val CATALOG_STOREFRONTS = listOf("us", "mx", "gb", "jp")
         private const val ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
         private const val APPLE_MUSIC_ALBUM_URL = "https://music.apple.com/th/album"
         private val USER_AGENT =
