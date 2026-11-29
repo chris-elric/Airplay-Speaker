@@ -1,0 +1,16 @@
+name: cleanup-tmp
+on:
+  push:
+    paths: ['.github/workflows/cleanup-tmp.yml']
+permissions:
+  contents: write
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for b in diag/lyrics diag-probe diag-probe2; do
+            git push origin --delete "$b" || true
+          done
+          git ls-remote --heads origin
