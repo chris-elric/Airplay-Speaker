@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/l3kza08/Airplay-Speaker/releases/latest">
+  <a href="https://github.com/chris-elric/Airplay-Speaker/releases/latest">
     <img alt="Download APK" src="https://img.shields.io/badge/Download-Latest%20APK-ff765d?style=for-the-badge&logo=android&logoColor=white">
   </a>
 </p>
@@ -14,13 +14,17 @@
   <img alt="Android TV 7.0+" src="https://img.shields.io/badge/Android%20TV-7.0%2B-3DDC84?logo=android&logoColor=white">
   <img alt="CD-quality audio" src="https://img.shields.io/badge/Audio-16--bit%20%2F%2044.1%20kHz-8B5CF6">
   <img alt="Kotlin and Compose" src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white">
-  <img alt="Version 3.0.0" src="https://img.shields.io/badge/Version-3.0.0-ff765d">
+  <img alt="Version 3.1.0" src="https://img.shields.io/badge/Version-3.1.0-ff765d">
   <img alt="GPL-3.0 license" src="https://img.shields.io/badge/License-GPL--3.0-blue">
 </p>
 
 Airplay Speaker turns an Android TV into a living-room AirPlay music receiver. It plays lossless ALAC audio at CD quality, displays track metadata and album artwork, supports background playback and remote transport controls, and presents synchronized lyrics in a television-first 1920×1080 interface.
 
-**[Open the interactive website](https://l3kza08.github.io/airplay-speaker-web/)** · **[Download the latest APK](https://github.com/l3kza08/Airplay-Speaker/releases/latest)**
+**[Open the interactive website](https://l3kza08.github.io/airplay-speaker-web/)** · **[Download the latest APK](https://github.com/chris-elric/Airplay-Speaker/releases/latest)**
+
+## What’s new in v3.1.0
+
+See [RELEASE_NOTES_v3.1.0.md](RELEASE_NOTES_v3.1.0.md): explicit-aware Apple Music lyrics, a full-screen cover layout, edition-exact artwork in the highest resolution, Dolby Atmos badge, SF Pro Display and Mexican Spanish.
 
 ## What’s new in v3.0.0
 
@@ -235,7 +239,7 @@ previous GitHub release, v1.0.0.
 
 ## Install
 
-1. Download the newest APK from [GitHub Releases](https://github.com/l3kza08/Airplay-Speaker/releases/latest).
+1. Download the newest APK from [GitHub Releases](https://github.com/chris-elric/Airplay-Speaker/releases/latest).
 2. Install it with a USB drive, a file manager, or ADB:
 
 ```bash

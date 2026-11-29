@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
   push:
     branches: [feat/apple-wordsync-lyrics]
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -53,3 +57,22 @@ jobs:
         with:
           name: airplay-speaker-release-apk
           path: app/build/outputs/apk/release/*.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          TAG="v${VERSION}"
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          cp "$APK" "airplay-speaker-${VERSION}.apk"
+          NOTES="RELEASE_NOTES_v${VERSION}.md"
+          # Re-running replaces the assets of the same release.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "airplay-speaker-${VERSION}.apk" --clobber
+            gh release edit "$TAG" --notes-file "$NOTES" --latest
+          else
+            gh release create "$TAG" "airplay-speaker-${VERSION}.apk" \
+              --target "$GITHUB_SHA" --title "Airplay Speaker ${VERSION}" \
+              --notes-file "$NOTES" --latest
+          fi
