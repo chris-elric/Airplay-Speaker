@@ -20,7 +20,7 @@
 
 Airplay Speaker turns an Android TV into a living-room AirPlay music receiver. It plays lossless ALAC audio at CD quality, displays track metadata and album artwork, supports background playback and remote transport controls, and presents synchronized lyrics in a television-first 1920×1080 interface.
 
-**[Open the interactive website](https://l3kza08.github.io/airplay-speaker-web/)** · **[Download the latest APK](https://github.com/chris-elric/Airplay-Speaker/releases/latest)**
+· **[Download the latest APK](https://github.com/chris-elric/Airplay-Speaker/releases/latest)**
 
 ## What’s new in v3.1.0
 
